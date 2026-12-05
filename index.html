@@ -1,4 +1,4 @@
-[12/6/2026 2:34 AM] Meow: <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -55,7 +55,7 @@
         .mnemonic-box { background: #0f172a; padding: 10px 15px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
         .mnemonic-box label { font-size: 0.8rem; color: #fbbf24; }
         .mnemonic-box .val { font-family: monospace; font-size: 0.9rem; line-height: 1.5; color: #fff; background: #1e293b; padding: 10px; border-radius: 6px; word-spacing: 5px; }
-[12/6/2026 2:34 AM] Meow: .net-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 15px; }
+        .net-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 15px; }
         @media(min-width: 600px) { .net-grid { grid-template-columns: 1fr 1fr; } }
         .net-item { background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #2d3748; }
         .net-name { font-size: 0.85rem; color: #94a3b8; margin-bottom: 5px; }
@@ -131,7 +131,7 @@
 
     <div id="wallet-list"></div>
 </div>
-[12/6/2026 2:34 AM] Meow: <script type="module">
+    <script type="module">
     import * as bip39 from 'bip39';
     import { ethers } from 'ethers';
     import * as bitcoin from 'bitcoinjs-lib';
@@ -213,7 +213,7 @@
         } catch { state.ping = -1; }
         updateUI();
     }
-[12/6/2026 2:34 AM] Meow: async function fetchBalance(net, addr) {
+        async function fetchBalance(net, addr) {
         if (!state.isNetworkOn  !addr  addr === '-' || addr === 'خطا') return 'قطع';
         try {
             if (net === 'evm') {
@@ -363,7 +363,7 @@
         });
         showToast('فایل‌های پشتیبان دانلود شدند', 'success');
     });
-[12/6/2026 2:34 AM] Meow: document.getElementById('btn-check-all').addEventListener('click', async (e) => {
+        document.getElementById('btn-check-all').addEventListener('click', async (e) => {
         if (!state.isNetworkOn) return showToast('شبکه خاموش است', 'error');
         e.target.textContent = 'در حال استعلام...'; e.target.disabled = true;
         for (let w of state.wallets) {
