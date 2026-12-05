@@ -1,0 +1,383 @@
+[12/6/2026 2:34 AM] Meow: <!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>داشبورد مدیریت کیف پول (تک‌فایله)</title>
+    <style>
+        :root {
+            --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --border: #334155;
+            --primary: #6366f1; --secondary: #475569; --danger: #ef4444; --success: #10b981;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding: 15px; }
+        #app { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+
+        .header { text-align: center; }
+        .header h1 { color: #818cf8; margin-bottom: 10px; font-size: 1.3rem; }
+        .status-bar { display: flex; justify-content: center; align-items: center; gap: 15px; }
+
+        /* سوییچ کوچک */
+        .switch { position: relative; display: inline-block; width: 44px; height: 22px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--danger); transition: .4s; border-radius: 20px; }
+        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--success); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        /* آنتن ۴ خط */
+        .signal { display: flex; align-items: flex-end; gap: 3px; height: 22px; cursor: pointer; position: relative; }
+        .signal .bar { width: 5px; background: #475569; border-radius: 2px; transition: 0.3s; }
+        .signal .bar:nth-child(1) { height: 6px; }
+        .signal .bar:nth-child(2) { height: 11px; }
+        .signal .bar:nth-child(3) { height: 16px; }
+        .signal .bar:nth-child(4) { height: 21px; }
+        .signal .bar.green { background: #10b981; }
+        .signal .bar.yellow { background: #eab308; }
+        .signal .bar.orange { background: #f97316; }
+        .signal .bar.red { background: #ef4444; }
+        .signal .cross { position: absolute; top: -6px; left: -6px; font-size: 22px; color: #ef4444; background: var(--bg); border-radius: 50%; font-weight: bold; }
+
+        .card { background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid var(--border); }
+        .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        textarea { width: 100%; padding: 10px; border-radius: 8px; background: #0f172a; color: white; border: 1px solid var(--border); resize: vertical; margin-top: 10px; font-family: monospace; }
+        button { padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button.sm { padding: 5px 8px; font-size: 0.75rem; }
+        button.primary { background: var(--primary); color: white; }
+        button.secondary { background: var(--secondary); color: white; }
+        button.success { background: var(--success); color: white; }
+        button.danger { background: var(--danger); color: white; }
+
+        .wallet-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 15px; overflow: hidden; }
+        .wallet-header { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 10px 15px; border-bottom: 1px solid var(--border); }
+        .wallet-header h3 { font-size: 1rem; color: #818cf8; }
+        .mnemonic-box { background: #0f172a; padding: 10px 15px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+        .mnemonic-box label { font-size: 0.8rem; color: #fbbf24; }
+        .mnemonic-box .val { font-family: monospace; font-size: 0.9rem; line-height: 1.5; color: #fff; background: #1e293b; padding: 10px; border-radius: 6px; word-spacing: 5px; }
+[12/6/2026 2:34 AM] Meow: .net-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 15px; }
+        @media(min-width: 600px) { .net-grid { grid-template-columns: 1fr 1fr; } }
+        .net-item { background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #2d3748; }
+        .net-name { font-size: 0.85rem; color: #94a3b8; margin-bottom: 5px; }
+        .net-addr { font-family: monospace; font-size: 0.75rem; color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 5px; }
+        .net-bal { font-size: 0.9rem; margin-bottom: 10px; color: #fff; }
+        .net-bal b { color: #34d399; }
+        .net-actions { display: flex; gap: 5px; }
+
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; border-radius: 8px; color: white; z-index: 1000; animation: slideUp 0.3s ease; font-size: 0.9rem; }
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--danger); }
+        @keyframes slideUp { from { bottom: -50px; opacity: 0; } to { bottom: 20px; opacity: 1; } }
+    </style>
+    
+    <!-- Import Map for Browser-friendly Crypto Libraries -->
+    <script type="importmap">
+    {
+        "imports": {
+            "ethers": "https://esm.sh/ethers@6.7.0",
+            "bip39": "https://esm.sh/bip39@3.1.0",
+            "bitcoinjs-lib": "https://esm.sh/bitcoinjs-lib@6.1.3",
+            "bip32": "https://esm.sh/bip32@4.0.0",
+            "ecpair": "https://esm.sh/ecpair@2.1.0",
+            "tiny-secp256k1": "https://esm.sh/tiny-secp256k1@2.2.1",
+            "@solana/web3.js": "https://esm.sh/@solana/web3.js@1.78.5",
+            "bs58": "https://esm.sh/bs58@5.0.0",
+            "buffer": "https://esm.sh/buffer@6.0.3",
+            "ed25519-hd-key": "https://esm.sh/ed25519-hd-key@1.3.0"
+        }
+    }
+    </script>
+    <!-- TronWeb UMD -->
+    <script src="https://cdn.jsdelivr.net/npm/tronweb@5.3.0/dist/TronWeb.min.js"></script>
+</head>
+<body>
+
+<div id="app">
+    <div class="header">
+        <h1>داشبورد مدیریت کیف پول</h1>
+        <div class="status-bar">
+            <label class="switch">
+                <input type="checkbox" id="net-toggle" checked>
+                <span class="slider"></span>
+            </label>
+            <div id="signal" class="signal" onclick="window.pingNetwork()"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="row">
+            <button id="btn-gen" class="primary">تولید کیف پول جدید</button>
+        </div>
+        <div class="row" style="margin-top:10px; flex-wrap:wrap; gap:5px;">
+            <label><input type="checkbox" class="exp-format" value="json" checked> JSON</label>
+            <label><input type="checkbox" class="exp-format" value="csv" checked> CSV</label>
+            <label><input type="checkbox" class="exp-format" value="txt"> TXT</label>
+            <label><input type="checkbox" class="exp-format" value="html"> HTML</label>
+            <button id="btn-export" class="secondary sm">📥 پشتیبان‌گیری</button>
+        </div>
+        <textarea id="import-area" placeholder="ایمپورت انبوه: هر خط یک عبارت ۱۲/۲۴ کلمه..." rows="3"></textarea>
+        <button id="btn-import" class="primary" style="width:100%; margin-top:5px;">ایمپورت لیست</button>
+    </div>
+
+    <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+            <label><input type="checkbox" class="net-chk" data-net="evm" checked> EVM (ETH/BSC)</label>
+            <label><input type="checkbox" class="net-chk" data-net="btc" checked> بیت‌کوین</label>
+            <label><input type="checkbox" class="net-chk" data-net="sol" checked> سولانا</label>
+            <label><input type="checkbox" class="net-chk" data-net="trx" checked> ترون</label>
+        </div>
+        <button id="btn-check-all" class="success" style="width:100%;">استعلام موجودی شبکه‌های انتخابی</button>
+    </div>
+
+    <div id="wallet-list"></div>
+</div>
+[12/6/2026 2:34 AM] Meow: <script type="module">
+    import * as bip39 from 'bip39';
+    import { ethers } from 'ethers';
+    import * as bitcoin from 'bitcoinjs-lib';
+    import { BIP32Factory } from 'bip32';
+    import { ECPairFactory } from 'ecpair';
+    import * as ecc from 'tiny-secp256k1';
+    import { Keypair, Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
+    import bs58 from 'bs58';
+    import { Buffer } from 'buffer';
+    import * as ed25519 from 'ed25519-hd-key';
+
+    window.Buffer = Buffer;
+    const bip32 = BIP32Factory(ecc);
+    const ECPair = ECPairFactory(ecc);
+
+    const NETWORKS = {
+        evm: { name: 'EVM', symbol: 'ETH', type: 'evm' },
+        btc: { name: 'بیت‌کوین', symbol: 'BTC', type: 'btc' },
+        sol: { name: 'سولانا', symbol: 'SOL', type: 'sol' },
+        trx: { name: 'ترون', symbol: 'TRX', type: 'trx' }
+    };
+
+    let state = {
+        wallets: JSON.parse(localStorage.getItem('pro_wallets') || '[]'),
+        isNetworkOn: true,
+        ping: 0,
+        checkedNets: { evm: true, btc: true, sol: true, trx: true }
+    };
+
+    const saveState = () => localStorage.setItem('pro_wallets', JSON.stringify(state.wallets));
+    const showToast = (msg, type = 'info') => {
+        const t = document.createElement('div'); t.className = toast ${type}; t.textContent = msg;
+        document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
+    };
+    const copyText = (text) => { navigator.clipboard.writeText(text); showToast('کپی شد!', 'success'); };
+
+    // ---------- تولید کیف پول ----------
+    async function generateWalletFromMnemonic(mnemonic) {
+        const seed = bip39.mnemonicToSeedSync(mnemonic);
+        let wallet = { id: Date.now().toString() + Math.random(), mnemonic, balances: {} };
+        Object.keys(NETWORKS).forEach(k => wallet.balances[k] = '-');
+
+        try {
+            const evmNode = ethers.HDNodeWallet.fromSeed(seed).derivePath(m/44'/60'/0'/0/0);
+            wallet.evm = { address: evmNode.address, pk: evmNode.privateKey };
+        } catch(e) { wallet.evm = { address: 'خطا', pk: '-' }; }
+
+        try {
+            const btcRoot = bip32.fromSeed(seed, bitcoin.networks.bitcoin);
+            const btcChild = btcRoot.derivePath(m/84'/0'/0'/0/0);
+            const btcAddr = bitcoin.payments.p2wpkh({ pubkey: btcChild.publicKey, network: bitcoin.networks.bitcoin }).address;
+            wallet.btc = { address: btcAddr, pk: btcChild.toWIF() };
+        } catch(e) { wallet.btc = { address: 'خطا', pk: '-' }; }
+
+        try {
+            const solSeed = ed25519.derivePath(m/44'/501'/0'/0', seed.toString('hex')).key;
+            const solKeypair = Keypair.fromSeed(solSeed);
+            wallet.sol = { address: solKeypair.publicKey.toBase58(), pk: bs58.encode(solKeypair.secretKey) };
+        } catch(e) { wallet.sol = { address: 'خطا', pk: '-' }; }
+
+        try {
+            const tronRoot = bip32.fromSeed(seed);
+            const tronChild = tronRoot.derivePath(m/44'/195'/0'/0/0);
+            const tronWeb = new window.TronWeb({ fullHost: 'https://api.trongrid.io' });
+            const tronAddr = tronWeb.address.fromPrivateKey(tronChild.privateKey.toString('hex'));
+            wallet.trx = { address: tronAddr, pk: tronChild.privateKey.toString('hex') };
+        } catch(e) { wallet.trx = { address: 'خطا', pk: '-' }; }
+
+        return wallet;
+    }
+
+    // ---------- استعلام ----------
+    async function pingNetwork() {
+        if (!state.isNetworkOn) return updateUI();
+        const start = performance.now();
+        try {
+            await fetch('https://ethereum.publicnode.com', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_blockNumber', params: [], id: 1 }) });
+            state.ping = Math.round(performance.now() - start);
+        } catch { state.ping = -1; }
+        updateUI();
+    }
+[12/6/2026 2:34 AM] Meow: async function fetchBalance(net, addr) {
+        if (!state.isNetworkOn  !addr  addr === '-' || addr === 'خطا') return 'قطع';
+        try {
+            if (net === 'evm') {
+                const p = new ethers.JsonRpcProvider('https://ethereum.publicnode.com');
+                return parseFloat(ethers.formatEther(await p.getBalance(addr))).toFixed(4);
+            }
+            if (net === 'btc') {
+                const r = await fetch(https://mempool.space/api/address/${addr});
+                const d = await r.json();
+                return ((d.chain_stats.funded_txo_sum - d.chain_stats.spent_txo_sum) / 1e8).toFixed(6);
+            }
+            if (net === 'sol') {
+                const c = new Connection('https://solana-mainnet.g.alchemy.com/v2/demo', 'confirmed');
+                return (await c.getBalance(new PublicKey(addr)) / LAMPORTS_PER_SOL).toFixed(4);
+            }
+            if (net === 'trx') {
+                const r = await fetch(https://api.trongrid.io/v1/accounts/${addr});
+                const d = await r.json();
+                return d.data && d.data.length > 0 ? (d.data[0].balance / 1e6).toFixed(2) : '0.00';
+            }
+        } catch { return 'خطا'; }
+    }
+
+    // ---------- UI ----------
+    function renderWallets() {
+        const container = document.getElementById('wallet-list');
+        if (state.wallets.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#666;">هیچ کیف پولی وجود ندارد.</p>';
+            return;
+        }
+
+        container.innerHTML = state.wallets.map((w, i) => 
+            <div class="wallet-card">
+                <div class="wallet-header">
+                    <h3>کیف پول ${i + 1}</h3>
+                    <button class="danger sm" onclick="window.deleteWallet('${w.id}')">حذف</button>
+                </div>
+                <div class="mnemonic-box">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <label>عبارت بازیابی (Seed):</label>
+                        <button class="copy-btn sm secondary" onclick="window.copy('${w.mnemonic}')">کپی سید</button>
+                    </div>
+                    <div class="val">${w.mnemonic}</div>
+                </div>
+                
+                <div class="net-grid">
+                    ${Object.keys(NETWORKS).map(k => {
+                        const netData = w[k] || { address: 'خطا', pk: '-' };
+                        return 
+                            <div class="net-item">
+                                <div class="net-name">${NETWORKS[k].name}</div>
+                                <div class="net-addr" title="${netData.address}">${netData.address}</div>
+                                <div class="net-bal">موجودی: <b>${w.balances[k] || '-'}</b> ${NETWORKS[k].symbol}</div>
+                                <div class="net-actions">
+                                    <button class="sm secondary" onclick="window.copy('${netData.address}')">آدرس</button>
+                                    <button class="sm primary" onclick="window.copy('${netData.pk}')">کلید</button>
+                                </div>
+                            </div>
+                        ;
+                    }).join('')}
+                </div>
+            </div>
+        ).join('');
+    }
+
+    function updateUI() {
+        const sig = document.getElementById('signal');
+        if (sig) {
+            if (!state.isNetworkOn) sig.innerHTML = '<span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="cross">✖</span>';
+            else {
+                let bars = 1; let color = 'red';
+                if (state.ping < 300) { bars = 4; color = 'green'; }
+                else if (state.ping < 600) { bars = 3; color = 'yellow'; }
+[12/6/2026 2:34 AM] Meow: else if (state.ping > 0) { bars = 2; color = 'orange'; }
+                
+                let html = '';
+                for(let i=1; i<=4; i++) html += <span class="bar ${i <= bars ? color : ''}"></span>;
+                sig.innerHTML = html;
+                sig.title = state.ping > 0 ? پینگ: ${state.ping}ms : 'قطع';
+            }
+        }
+        renderWallets();
+    }
+
+    // ---------- Event Listeners ----------
+    window.copy = copyText;
+    window.deleteWallet = (id) => {
+        if(confirm('حذف شود؟')) { state.wallets = state.wallets.filter(w => w.id !== id); saveState(); updateUI(); }
+    };
+    window.pingNetwork = pingNetwork;
+
+    document.getElementById('net-toggle').addEventListener('change', (e) => {
+        state.isNetworkOn = e.target.checked; pingNetwork();
+    });
+
+    document.querySelectorAll('.net-chk').forEach(chk => {
+        chk.addEventListener('change', (e) => { state.checkedNets[e.target.dataset.net] = e.target.checked; });
+    });
+
+    document.getElementById('btn-gen').addEventListener('click', async (e) => {
+        e.target.disabled = true; e.target.textContent = 'در حال ساخت...';
+        const mnemonic = bip39.generateMnemonic(128);
+        const wallet = await generateWalletFromMnemonic(mnemonic);
+        state.wallets.unshift(wallet);
+        saveState(); updateUI();
+        e.target.disabled = false; e.target.textContent = 'تولید کیف پول جدید';
+        showToast('کیف پول ساخته شد', 'success');
+    });
+
+    document.getElementById('btn-import').addEventListener('click', async (e) => {
+        const lines = document.getElementById('import-area').value.split('\n').map(l => l.trim()).filter(l => l);
+        if (!lines.length) return;
+        e.target.textContent = 'در حال پردازش...'; e.target.disabled = true;
+        let added = 0;
+        for (let line of lines) {
+            if (bip39.validateMnemonic(line)) {
+                state.wallets.unshift(await generateWalletFromMnemonic(line)); added++;
+            }
+        }
+        saveState(); updateUI();
+        document.getElementById('import-area').value = '';
+        e.target.textContent = 'ایمپورت لیست'; e.target.disabled = false;
+        showToast(added > 0 ? ${added} کیف پول اضافه شد : 'فرمت نامعتبر', added > 0 ? 'success' : 'error');
+    });
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+        const formats = Array.from(document.querySelectorAll('.exp-format:checked')).map(c => c.value);
+        if (!formats.length) return showToast('حداقل یک فرمت انتخاب کنید', 'error');
+
+        formats.forEach(fmt => {
+            let data = '', mime = 'text/plain', ext = 'txt';
+            if (fmt === 'json') { data = JSON.stringify(state.wallets, null, 2); mime = 'application/json'; ext = 'json'; }
+            if (fmt === 'txt') { 
+                data = state.wallets.map(w => Mnemonic: ${w.mnemonic}\nEVM: ${w.evm.address}\nBTC: ${w.btc.address}\nSOL: ${w.sol.address}\nTRX: ${w.trx.address}\n---).join('\n'); 
+            }
+            if (fmt === 'csv') {
+                data = '\uFEFFMnemonic,EVM Address,BTC Address,SOL Address,TRX Address\n' + state.wallets.map(w => "${w.mnemonic}","${w.evm.address}","${w.btc.address}","${w.sol.address}","${w.trx.address}").join('\n');
+                mime = 'text/csv;charset=utf-8'; ext = 'csv';
+            }
+            if (fmt === 'html') {
+                data = <table border="1"><tr><th>Seed</th><th>EVM</th><th>BTC</th><th>SOL</th><th>TRX</th></tr> + state.wallets.map(w => <tr><td>${w.mnemonic}</td><td>${w.evm.address}</td><td>${w.btc.address}</td><td>${w.sol.address}</td><td>${w.trx.address}</td></tr>).join('') + </table>;
+                mime = 'text/html'; ext = 'html';
+            }
+            const blob = new Blob([data], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = backup.${ext}; a.click(); URL.revokeObjectURL(url);
+        });
+        showToast('فایل‌های پشتیبان دانلود شدند', 'success');
+    });
+[12/6/2026 2:34 AM] Meow: document.getElementById('btn-check-all').addEventListener('click', async (e) => {
+        if (!state.isNetworkOn) return showToast('شبکه خاموش است', 'error');
+        e.target.textContent = 'در حال استعلام...'; e.target.disabled = true;
+        for (let w of state.wallets) {
+            for (let net of Object.keys(NETWORKS)) {
+                if (state.checkedNets[net]) w.balances[net] = await fetchBalance(net, w[net]?.address);
+                updateUI();
+            }
+        }
+        saveState(); e.target.textContent = 'استعلام موجودی شبکه‌های انتخابی'; e.target.disabled = false;
+        showToast('استعلام پایان یافت', 'success');
+    });
+
+    pingNetwork(); setInterval(pingNetwork, 15000); updateUI();
+
+</script>
+</body>
+</html>
